@@ -2,33 +2,29 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from igcse.manifest import Paper, expected_papers
+from igcse.manifest import Paper, expected_papers, expected_total
+from igcse.pdftext import Line
 from igcse.split import pair_paper, split_mark_scheme, split_question_paper
 
-QP = """0580/22/O/N/22
-1 Work out 3 + 4 × 2.
-.............. [1]
-© UCLES 2022 0580/22/O/N/22 [Turn over]
-2 (a) Simplify 2x + 3x.
-.............. [1]
-(b) Solve 2x = 10.
-.............. [2]
-BLANK PAGE
-"""
-MS = """Mark scheme
-Question
-Answer
-Marks
-1
-11
-1
-2(a)
-5x
-1
-2(b)
-5
-2
-"""
+
+def L(text, x0=72, y0=100, ans_x=None, page=1):
+    return Line(page, x0, y0, text, ans_x)
+
+
+QP = [
+    L("1 Work out 3 + 4 × 2.", 50, 100), L(".............. [1]"),
+    L("© UCLES 2022 0580/22/O/N/22 [Turn over]", 50, 800),
+    L("5", 295, 60),                       # page number far from margin: ignored
+    L("2", 50, 100), L("(a) Simplify 2x + 3x."), L(".............. [1]"),
+    L("(b) Solve 2x = 10."), L(".............. [2]"),
+]
+MS = [L("Mark scheme front matter", 50, 90), L("1", 56, 94)]  # front matter: no ans_x -> dropped
+MS += [
+    L("Question", 56, 69, 185), L("Answer", 185, 69, 185),
+    L("1", 68, 100, 185), L("11", 185, 100, 185),
+    L("2(a)", 68, 130, 185), L("5x", 185, 130, 185),
+    L("2(b)", 68, 160, 185), L("5", 185, 160, 185),   # bare '5' in Answer column: not a label
+]
 
 
 def test_question_split():
@@ -38,22 +34,26 @@ def test_question_split():
     assert "UCLES" not in qs[1]["text"]
 
 
-def test_ms_split():
+def test_ms_split_uses_first_column():
     ms = split_mark_scheme(MS)
     assert sorted(ms) == [1, 2]
     assert "5x" in ms[2]
 
 
+def test_ms_lettered_labels():
+    ms = split_mark_scheme([L("Answer", 185, 69, 185), L("1", 68, 100, 185), L("2A", 68, 120, 185), L("x", 185, 120, 185)])
+    assert sorted(ms) == [1, 2]
+
+
 def test_pairing_flags():
-    ok = pair_paper(QP, MS, expected_total=4)
-    assert not any(r["needs_review"] for r in ok)
-    bad = pair_paper(QP, MS, expected_total=70)
-    assert all(r["needs_review"] for r in bad)
+    assert not any(r["needs_review"] for r in pair_paper(QP, MS, expected_total=4))
+    assert all(r["needs_review"] for r in pair_paper(QP, MS, expected_total=70))
 
 
-def test_filenames():
-    p = Paper("0580", "w", 2022, 2, 2, "qp")
-    assert p.filename == "0580_w22_qp_22.pdf"
-    cfg = {"subject_code": "0580", "seasons": ["w"], "papers": [2, 4], "variants": [2],
-           "train_years": [2020, 2021, 2022, 2023, 2024], "test_years": [2025]}
-    assert len(expected_papers(cfg)) == 24
+def test_filenames_and_totals():
+    assert Paper("0580", "w", 2022, 2, 2, "qp").filename == "0580_w22_qp_22.pdf"
+    cfg = {"subject_code": "0580", "seasons": ["w"], "papers": [2, 4], "variants": [1, 2, 3],
+           "train_years": [2020, 2021, 2022, 2023, 2024], "test_years": [2025],
+           "expected_total_marks": {"default": {2: 70, 4: 130}, 2025: {2: 100, 4: 100}}}
+    assert len(expected_papers(cfg)) == 72
+    assert expected_total(cfg, 2022, 4) == 130 and expected_total(cfg, 2025, 4) == 100

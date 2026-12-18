@@ -1,4 +1,4 @@
-"""Pair each question with its mark scheme -> data/interim/pairs.jsonl.
+"""Pair each question with its mark scheme (reads PDFs in data/raw directly) -> data/interim/pairs.jsonl.
 
 Records flagged needs_review should be eyeballed (or fixed by hand) before use.
 """
@@ -9,26 +9,27 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from igcse.manifest import expected_papers, load_config, split_for_year
+from igcse.manifest import expected_papers, expected_total, load_config, split_for_year
+from igcse.pdftext import extract_lines
 from igcse.split import pair_paper
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--config", default="configs/mvp.yaml")
-ap.add_argument("--interim-dir", default="data/interim")
+ap.add_argument("--raw-dir", default="data/raw")
 ap.add_argument("--out", default="data/interim/pairs.jsonl")
 args = ap.parse_args()
 
 cfg = load_config(args.config)
-interim = Path(args.interim_dir)
+raw = Path(args.raw_dir)
 n_rec = n_flag = 0
 with open(args.out, "w") as f:
     for qp in (p for p in expected_papers(cfg) if p.kind == "qp"):
         ms = type(qp)(qp.code, qp.season, qp.year, qp.paper, qp.variant, "ms")
-        qp_f, ms_f = interim / qp.filename.replace(".pdf", ".txt"), interim / ms.filename.replace(".pdf", ".txt")
+        qp_f, ms_f = raw / qp.filename, raw / ms.filename
         if not (qp_f.exists() and ms_f.exists()):
-            print("skip (missing text):", qp.key)
+            print("skip (missing pdf):", qp.key)
             continue
-        recs = pair_paper(qp_f.read_text(), ms_f.read_text(), cfg["expected_total_marks"].get(qp.paper))
+        recs = pair_paper(extract_lines(qp_f), extract_lines(ms_f), expected_total(cfg, qp.year, qp.paper))
         for r in recs:
             r.update(
                 key=f"{qp.key}_q{r['question_number']}",

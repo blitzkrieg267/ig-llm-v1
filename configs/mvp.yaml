@@ -3,9 +3,9 @@
 subject_code: "0580"
 seasons: [w]            # m = Feb/Mar, s = May/Jun, w = Oct/Nov
 papers: [2, 4]
-variants: [2]           # Oct/Nov has variants 1,2,3 (e.g. 21/22/23, 41/42/43)
+variants: [1, 2, 3]     # Oct/Nov has variants 1,2,3 (21/22/23, 41/42/43)
 train_years: [2020, 2021, 2022, 2023, 2024]
 test_years: [2025]      # held out, never used for training
-expected_total_marks:   # sanity check per paper
-  2: 70
-  4: 130
+expected_total_marks:   # sanity check per year -> paper (2025 syllabus: both papers are 100 marks)
+  default: {2: 70, 4: 130}
+  2025: {2: 100, 4: 100}

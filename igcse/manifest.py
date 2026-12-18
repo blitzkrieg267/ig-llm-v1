@@ -41,3 +41,8 @@ def expected_papers(cfg: dict) -> list[Paper]:
 
 def split_for_year(cfg: dict, year: int) -> str:
     return "test" if year in cfg["test_years"] else "train"
+
+
+def expected_total(cfg: dict, year: int, paper: int) -> int | None:
+    t = cfg.get("expected_total_marks", {})
+    return t.get(year, t.get("default", {})).get(paper)
