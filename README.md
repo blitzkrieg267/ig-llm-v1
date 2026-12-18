@@ -21,8 +21,10 @@ MVP: QLoRA fine-tune of a small, permissively licensed model (default Qwen3-4B, 
 01_fetch_papers.py   list/download expected PDFs  -> data/raw/        (gitignored)
 02_extract_text.py   (optional) PDF -> plain text for eyeballing -> data/interim/
 03_pair_questions.py question <-> mark scheme, from PDF layout -> data/interim/pairs.jsonl  (flags needs_review)
-   -> manually check flagged records
-04_build_sft.py      teacher-written solutions    -> data/processed/sft_{train,val,test}.jsonl
+03b_transcribe.py    render each question + mark scheme as images -> Claude vision -> clean Markdown/LaTeX
+                        -> data/interim/transcripts/<key>.json  (resumable; marks_ok guard; has_diagram flag)
+   -> check flagged records
+04_build_sft.py      uses transcripts (drops diagram questions + marks mismatches); teacher-written solutions    -> data/processed/sft_{train,val,test}.jsonl
 notebooks/train_colab.ipynb   baseline eval -> QLoRA train -> eval on 2025 -> save adapter
 ```
 
@@ -31,7 +33,9 @@ pip install -r requirements.txt
 python scripts/01_fetch_papers.py            # shows missing files; drop PDFs in data/raw/
 python scripts/02_extract_text.py
 python scripts/03_pair_questions.py
-export ANTHROPIC_API_KEY=...                 # teacher mode
+export ANTHROPIC_API_KEY=...                 # transcription + teacher mode
+python scripts/03b_transcribe.py --limit 5   # try 5 first and read data/interim/transcripts/*.json
+python scripts/03b_transcribe.py             # then all ~672 (x2 calls each)
 python scripts/04_build_sft.py --mode teacher
 pytest
 ```
@@ -53,9 +57,9 @@ Check the exam board's terms and get advice before any commercial release.
 - Not verified: per-question marks in the MS (my quick parse was unreliable), and sub-part completeness.
 
 ## Known limits
-- **Maths text is garbled by plain extraction** (stacked fractions, tables, diagram labels come out as
-  fragments). Structure is right; content fidelity is not. Before training, transcribe each question from
-  page images to clean LaTeX with a vision model (or Mathpix/Nougat) and drop diagram-dependent questions.
+- Plain PDF text garbles maths (stacked fractions, tables). `03b_transcribe.py` fixes this via page images, but
+  it is **untested against the real API** (only against a fake client). Read the first few transcripts before
+  running all. `marks_ok` catches dropped parts, not wrong digits.
 - The 2025 papers (100 marks) follow the new syllabus; 2020-2024 follow the old one.
 - Eval is exact final-answer match (under-counts equivalent forms); it is a smoke metric, not a grade.
 - `train_sft.py` / the notebook are untested here (no GPU in the authoring environment).

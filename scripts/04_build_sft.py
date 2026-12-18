@@ -58,6 +58,8 @@ ap.add_argument("--out-dir", default="data/processed")
 ap.add_argument("--mode", choices=["teacher", "direct"], default="teacher")
 ap.add_argument("--teacher-model", default="claude-sonnet-5-5")
 ap.add_argument("--include-flagged", action="store_true")
+ap.add_argument("--transcripts", default="data/interim/transcripts", help="output of 03b; used when present")
+ap.add_argument("--keep-diagrams", action="store_true", help="keep questions that need a figure to answer")
 ap.add_argument("--seed", type=int, default=3407)
 args = ap.parse_args()
 
@@ -69,6 +71,25 @@ if args.mode == "teacher":
 
 recs = [json.loads(l) for l in open(args.pairs)]
 recs = [r for r in recs if args.include_flagged or not r["needs_review"]]
+
+tdir = Path(args.transcripts)
+if tdir.is_dir() and any(tdir.glob("*.json")):
+    kept = []
+    for r in recs:
+        f = tdir / f"{r['key']}.json"
+        if not f.exists():
+            continue
+        t = json.loads(f.read_text())
+        if not args.include_flagged and not t["marks_ok"]:
+            continue
+        if t["has_diagram"] and not args.keep_diagrams:
+            continue
+        r["question"], r["mark_scheme"] = t["question_md"], t["ms_md"]
+        kept.append(r)
+    print(f"using clean transcripts: kept {len(kept)}/{len(recs)} questions")
+    recs = kept
+else:
+    print("WARNING: no transcripts found; using raw (garbled) PDF text. Run scripts/03b_transcribe.py first.")
 out = {"train": [], "test": []}
 for r in recs:
     if args.mode == "teacher":

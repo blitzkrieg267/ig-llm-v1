@@ -57,3 +57,14 @@ def test_filenames_and_totals():
            "expected_total_marks": {"default": {2: 70, 4: 130}, 2025: {2: 100, 4: 100}}}
     assert len(expected_papers(cfg)) == 72
     assert expected_total(cfg, 2022, 4) == 130 and expected_total(cfg, 2025, 4) == 100
+
+
+def test_regions_span_pages():
+    from igcse.regions import question_regions
+
+    qp = [L("1 first", 50, 100, page=0), L("2 second", 50, 400, page=0), L("(a) x", 72, 100, page=1),
+          L("3 third", 50, 300, page=1)]
+    reg = question_regions(qp, "qp", {0: 842, 1: 842}, last_page=1)
+    assert [s[0] for s in reg[1]] == [0] and reg[1][0][2] < 400
+    assert [s[0] for s in reg[2]] == [0, 1] and reg[2][1][2] < 300
+    assert [s[0] for s in reg[3]] == [1]
