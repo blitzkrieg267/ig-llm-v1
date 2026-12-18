@@ -7,7 +7,11 @@ Reference answers come from teacher-mode metadata, so this only works for mode=t
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from igcse.solutions import numbers_in  # noqa: E402
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--base-model", default="unsloth/Qwen3-4B")
@@ -28,6 +32,9 @@ def norm(s: str) -> str:
 
 
 def extract(text: str) -> str:
+    m = re.search(r"(?ms)^##\s*Final answer\s*\n(.*?)(?=^##|\Z)", text)
+    if m:
+        return m.group(1).strip()
     for line in reversed(text.splitlines()):
         if line.lower().startswith("final answer:"):
             return line.split(":", 1)[1].strip()
@@ -35,7 +42,7 @@ def extract(text: str) -> str:
 
 
 rows = [json.loads(l) for l in open(args.test_file)]
-hits = fmt = 0
+hits = fmt = nhits = 0
 Path(args.out).parent.mkdir(parents=True, exist_ok=True)
 with open(args.out, "w") as f:
     for r in rows:
@@ -45,8 +52,12 @@ with open(args.out, "w") as f:
         text = tok.decode(gen[0][ids["input_ids"].shape[1]:], skip_special_tokens=True)
         pred, ref = extract(text), r["metadata"].get("final_answer", "")
         ok = bool(ref) and norm(pred) == norm(ref)
+        nref = numbers_in(ref)
+        okn = bool(nref) and nref == numbers_in(pred)
         hits += ok
+        nhits += okn
         fmt += bool(pred)
-        f.write(json.dumps({"key": r["metadata"]["key"], "pred": pred, "ref": ref, "match": ok, "output": text}) + "\n")
+        f.write(json.dumps({"key": r["metadata"]["key"], "pred": pred, "ref": ref, "match": ok, "numeric_match": okn, "output": text}) + "\n")
 print(f"final-answer exact match: {hits}/{len(rows)}   format ok: {fmt}/{len(rows)}")
+print(f"numeric-set match (0.5 == 1/2): {nhits}/{len(rows)}")
 print("NB exact match under-counts (e.g. '0.5' vs '1/2'); read eval_results.jsonl too.")

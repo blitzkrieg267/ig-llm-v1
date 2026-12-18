@@ -86,3 +86,12 @@ Only `review` items need a human look. Not yet run on real output: the VLM step 
 - The 2025 papers (100 marks) follow the new syllabus; 2020-2024 follow the old one.
 - Eval is exact final-answer match (under-counts equivalent forms); it is a smoke metric, not a grade.
 - `03b`, `train_sft.py` and the notebook are untested against real services/GPU.
+
+## Step 3: generate-and-verify teaching solutions (`notebooks/solution_generation_colab.ipynb`)
+
+An open model (default `Qwen/Qwen3-8B-AWQ`, thinking mode, vLLM) writes a teaching solution per cleaned question
+(`scripts/05_generate_solutions.py`): Approach, Working with (M1)/(A1) tags, Check, Common mistake, Final answer.
+The mark scheme is a private hint only. `scripts/06_verify_and_build.py` keeps a candidate only if it follows the format,
+does not copy the scheme (8-gram overlap), and a judge pass says answers match and the method is covered. It also
+derives hint-only and find-the-error examples from training questions, and writes `data/processed/distilled/sft_*.jsonl`
+(2025 questions go to test only). Untested on a GPU so far: vLLM on T4, thinking length, judge reliability. Spot-check ~30 outputs by hand.
