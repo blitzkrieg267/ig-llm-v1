@@ -17,23 +17,10 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from igcse.compare import marks_in
 from igcse.pdftext import extract_lines
+from igcse.prompts import MS_PROMPT, Q_PROMPT
 from igcse.regions import page_info, question_regions, render
-
-Q_PROMPT = """These images are consecutive slices of one question from a Cambridge IGCSE Mathematics exam paper.
-Transcribe the question exactly as printed, as Markdown with maths in LaTeX ($...$).
-- Keep the question number, part labels (a), (b), (i), (ii) and the mark brackets like [2].
-- Omit answer lines (dotted lines), "DO NOT WRITE IN THIS MARGIN", barcodes, headers and footers.
-- Tables become Markdown tables.
-- For any diagram, graph, grid or construction, write [Diagram: <factual description including every
-  printed label, length, angle, value and axis scale>]. Do not solve anything.
-- Do not add commentary.
-Last line, exactly: HAS_DIAGRAM: yes   (the question cannot be answered without seeing a figure/graph/grid) or HAS_DIAGRAM: no"""
-
-MS_PROMPT = """These images are consecutive slices of the mark scheme for one question of a Cambridge IGCSE Mathematics exam.
-Transcribe it as Markdown with maths in LaTeX ($...$). Use one bullet per row: `**label** — answer — marks — partial-mark notes`.
-Keep mark codes (M1, A1, B2, FT, SC, oe, cao, soi ...) exactly. Omit headers and footers. No commentary."""
-
 
 def ask(client, model, prompt, imgs):
     content = [
@@ -52,7 +39,7 @@ def work(job):
         has_diag = bool(m) and m.group(1).lower() == "yes"
         q = re.sub(r"\n*HAS_DIAGRAM:.*$", "", q, flags=re.I).strip()
         ms = ask(client, args.model, MS_PROMPT, ms_imgs)
-        got = sum(int(x) for x in re.findall(r"\[(\d{1,2})\]", q))
+        got = marks_in(q)
         res = {"key": rec["key"], "question_md": q, "ms_md": ms, "has_diagram": has_diag,
                "marks_expected": rec["marks"], "marks_found": got, "marks_ok": got == rec["marks"], "model": args.model}
         (out_dir / f"{rec['key']}.json").write_text(json.dumps(res, indent=1))

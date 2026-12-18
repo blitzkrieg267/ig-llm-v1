@@ -22,7 +22,8 @@ MVP: QLoRA fine-tune of a small, permissively licensed model (default Qwen3-4B, 
 02_extract_text.py   (optional) PDF -> plain text for eyeballing -> data/interim/
 03_pair_questions.py question <-> mark scheme, from PDF layout -> data/interim/pairs.jsonl  (flags needs_review)
 03c_clean_math.py    NO-AI cleaning from PDF geometry (fractions, roots, powers, vectors, symbols) -> data/processed/clean_questions.json
-03b_transcribe.py    render each question + mark scheme as images -> Claude vision -> clean Markdown/LaTeX
+03d_vlm_transcribe.py FREE second reader: open vision model (Qwen2.5-VL) on Colab; compares with 03c -> verified/review
+03b_transcribe.py    (paid API alternative) render each question + mark scheme as images -> Claude vision -> clean Markdown/LaTeX
                         -> data/interim/transcripts/<key>.json  (resumable; marks_ok guard; has_diagram flag)
    -> check flagged records
 04_build_sft.py      uses transcripts (drops diagram questions + marks mismatches); teacher-written solutions    -> data/processed/sft_{train,val,test}.jsonl
@@ -67,6 +68,13 @@ review (285 depend on a diagram, 65 have warnings such as embedded images, unmap
 A random check of 6 "usable" questions found residual defects: a wide fraction bar missed, a recurring-decimal dot
 lost, odd digit spacing in some mark schemes. So treat `usable` as "probably fine", not guaranteed. The reliable fix
 for the rest is `03b_transcribe.py` (vision) on the flagged questions; it needs an API key.
+
+## Verifying the cleaned data without paid APIs
+`03d_vlm_transcribe.py` runs an open vision model (default Qwen2.5-VL-7B-Instruct, 4-bit on a Colab T4; check the
+model card for its licence) on the question crops and compares it with the geometry text (`igcse/compare.py`):
+text similarity >= 0.985 **and** identical digits/operators **and** `[n]` marks add up -> `verified`. Defects found in
+this project (missed fraction bar, lost recurring dot, lost radical, dropped part) are unit-tested to *not* verify.
+Only `review` items need a human look. Not yet run on real output: the VLM step is untested (no GPU here).
 
 ## Known limits
 - Embedded images (many 2025 mark-scheme symbols), recurring-decimal dots and some wide fractions are not recoverable

@@ -80,3 +80,17 @@ def test_clean_post_math_rules():
     assert _post("40 × r ^{2}".replace(" ^", "^")).count("$") % 2 == 0
     assert _post("x = 4. 25") == "x = 4.25"                                            # split decimal point
     assert _post("© UCLES 2020 0580/21/O/N/20\n[2]") == "[2]"                          # footer noise
+
+
+def test_compare_verdicts():
+    from igcse.compare import marks_in, verdict
+
+    assert marks_in(r"Find $\sqrt[3]{x}$. [2] and [1]") == 3                      # root index is not a mark
+    ok = verdict("work out $\\frac{5}{9} - \\frac{1}{6}$. [2]", "work out $\\dfrac{5}{9}-\\dfrac{1}{6}$. [2]", 2, False)
+    assert ok["status"] == "verified"
+    # defects found in this project must NOT verify
+    bar = verdict("24 Simplify.\nax-2a- x+2\n$a^{2}$ −1\n[4]", "24 Simplify. $\\frac{ax-2a-x+2}{a^2-1}$ [4]", 4, False)
+    dot = verdict("13 Write 0.17o as a fraction. [3]", "13 Write $0.1\\dot{7}$ as a fraction. [3]", 3, False)
+    root = verdict("(b) $2^{2}$ − $3^{2}$ [1]", "(b) $\\sqrt{2^2-3^2}$ [1]", 1, False)
+    assert bar["status"] == dot["status"] == root["status"] == "review"
+    assert verdict("x [2]", "x [2]", 2, True)["status"] == "vlm_only"              # geometry was flagged

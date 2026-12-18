@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from igcse.clean import clean_segments
+from igcse.compare import marks_in
 from igcse.pdftext import extract_lines
 from igcse.regions import page_info, question_regions
 
@@ -38,7 +39,7 @@ for rec in recs:
     n = rec["question_number"]
     q = clean_segments(cache[(stem, "qp")][0], cache[(stem, "qp")][1][n])
     m = clean_segments(cache[(stem, "ms")][0], cache[(stem, "ms")][1][n])
-    found = sum(int(x) for x in re.findall(r"\[(\d{1,2})\]", q.text))
+    found = marks_in(q.text)
     row = {
         "key": rec["key"], "subject_code": rec["subject_code"], "year": rec["year"], "session": rec["session"],
         "paper": rec["paper"], "question_number": n, "split": rec["split"],
