@@ -1,0 +1,12 @@
+# Exam-board PDFs and anything derived from their text: keep out of git
+data/raw/*
+data/interim/*
+data/processed/*
+!data/*/.gitkeep
+outputs/
+*.gguf
+*.safetensors
+__pycache__/
+.venv/
+.env
+.ipynb_checkpoints/

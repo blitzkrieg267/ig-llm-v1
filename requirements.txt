@@ -1,0 +1,6 @@
+pymupdf
+pyyaml
+requests
+anthropic
+pytest
+# training deps (installed in Colab by the notebook): unsloth, trl, datasets

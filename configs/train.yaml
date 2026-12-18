@@ -1,0 +1,24 @@
+base_model: unsloth/Qwen3-4B      # Apache-2.0; swap for any model in config (e.g. Phi-4-mini)
+max_seq_length: 2048
+load_in_4bit: true
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.0                    # 0 is required for Unsloth's fast path
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+train:
+  epochs: 3
+  per_device_batch_size: 2
+  grad_accum: 8
+  learning_rate: 2.0e-4
+  warmup_ratio: 0.05
+  weight_decay: 0.01
+  lr_scheduler: cosine
+  optim: adamw_8bit
+  eval_every_epoch_fraction: 0.5
+  seed: 3407
+data:
+  train_file: data/processed/sft_train.jsonl
+  val_file: data/processed/sft_val.jsonl
+  test_file: data/processed/sft_test.jsonl
+output_dir: outputs/lora-math-mvp
