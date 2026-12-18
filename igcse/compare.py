@@ -13,7 +13,9 @@ def normalize(s: str) -> str:
     for a, b in ((r"\times", "×"), (r"\div", "÷"), (r"\le", "≤"), (r"\ge", "≥"), (r"\neq", "≠"), (r"\pi", "π"),
                  (r"\circ", "°"), (r"\cdot", "×"), (r"\pm", "±"), (r"\cup", "∪"), (r"\cap", "∩"), (r"\degree", "°")):
         s = s.replace(a, b)
-    s = s.replace("\\$", "£").replace("\\ ", " ")
+    s = "\n".join(l for l in s.split("\n") if not re.search(r"©\s*UCLES|^\s*\d{4}/\d{2}/[A-Z]/[A-Z]/\d{2}\s*$|^\s*\[?Turn over\]?\s*$", l))
+    s = re.sub(r"\\(?:text|mathrm|mathbf|textbf|operatorname)\{([^{}]*)\}", r"\1", s)
+    s = s.replace("\\$", "").replace("\\ ", " ").replace("\\,", "").replace("\\;", "").replace("\\!", "").replace("\\quad", "").replace("\\ldots", "").replace("\\dots", "").replace("…", "")
     s = re.sub(r"\\begin\{[pb]matrix\}|\\end\{[pb]matrix\}", "", s).replace("\\\\", ";")
     s = re.sub(r"\^\{([^{}]*)\}", r"^\1", s)
     s = re.sub(r"_\{([^{}]*)\}", r"_\1", s)
@@ -32,7 +34,7 @@ def similarity(a: str, b: str) -> float:
 
 def signature(s: str) -> str:
     """Digits and operators only (letters/words removed): catches lost or changed maths even if the words match."""
-    return re.sub(r"[A-Za-z£]", "", normalize(s))
+    return re.sub(r"[A-Za-z]", "", normalize(s))
 
 
 def marks_in(s: str) -> int:

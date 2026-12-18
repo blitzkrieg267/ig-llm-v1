@@ -75,7 +75,10 @@ for i, r in enumerate(rows, 1):
                 cache[(stem, kind)] = (pdf, question_regions(extract_lines(pdf), kind, h, last))
             pdf, reg = cache[(stem, kind)]
             # slices of one question are stitched by the service per image, so send each slice and join
-            text = "\n".join(ocr(png) for png in render(pdf, reg[n], dpi=args.dpi))
+            from PIL import Image
+            import io
+            pngs = [b for b in render(pdf, reg[n], dpi=args.dpi) if Image.open(io.BytesIO(b)).height >= 60]   # Azure rejects tiny slivers
+            text = "\n".join(ocr(png) for png in pngs)
             if kind == "qp":
                 res["question_md"] = text
                 res.update(verdict(r["question_md"], text, r["marks_expected"], bool(r["warnings"])))
