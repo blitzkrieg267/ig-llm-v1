@@ -22,6 +22,7 @@ MVP: QLoRA fine-tune of a small, permissively licensed model (default Qwen3-4B, 
 02_extract_text.py   (optional) PDF -> plain text for eyeballing -> data/interim/
 03_pair_questions.py question <-> mark scheme, from PDF layout -> data/interim/pairs.jsonl  (flags needs_review)
 03c_clean_math.py    NO-AI cleaning from PDF geometry (fractions, roots, powers, vectors, symbols) -> data/processed/clean_questions.json
+03e_azure_ocr.py     OCR via your Azure AI Content Understanding resource (keys in .env, see .env.example); compares with 03c
 03d_vlm_transcribe.py FREE second reader: open vision model (Qwen2.5-VL) on Colab; compares with 03c -> verified/review
 03b_transcribe.py    (paid API alternative) render each question + mark scheme as images -> Claude vision -> clean Markdown/LaTeX
                         -> data/interim/transcripts/<key>.json  (resumable; marks_ok guard; has_diagram flag)

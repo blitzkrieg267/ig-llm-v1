@@ -4,3 +4,4 @@ requests
 anthropic
 pytest
 # training deps (installed in Colab by the notebook): unsloth, trl, datasets
+# Azure OCR (03e): pip install --pre azure-ai-contentunderstanding
