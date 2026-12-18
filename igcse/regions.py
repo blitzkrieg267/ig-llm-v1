@@ -1,4 +1,6 @@
 """Page regions (page, y_top, y_bottom) covering each top-level question, for rendering to images."""
+import re
+
 import pymupdf
 
 from igcse.pdftext import Line
@@ -29,6 +31,11 @@ def _starts(lines: list[Line], kind: str) -> list[tuple[int, Line]]:
 def question_regions(lines: list[Line], kind: str, page_heights: dict[int, float], last_page: int):
     """-> {question_number: [(page, y_top, y_bottom), ...]} in reading order."""
     starts = _starts(lines, kind)
+    # the back-page copyright notice must not become part of the last question
+    cut = next(((l.page, l.y0) for l in sorted(lines, key=lambda l: (l.page, l.y0))
+                if re.search(r"Permission to reproduce items|Cambridge Assessment International Education is part of", l.text)), None)
+    if cut:
+        last_page = min(last_page, cut[0])
     out = {}
     for k, (n, s) in enumerate(starts):
         end_page, end_y = (starts[k + 1][1].page, starts[k + 1][1].y0 - 2) if k + 1 < len(starts) else (None, None)
@@ -37,6 +44,8 @@ def question_regions(lines: list[Line], kind: str, page_heights: dict[int, float
         for pg in range(s.page, last + 1):
             top = s.y0 - 4 if pg == s.page else TOP
             bottom = end_y if (pg == end_page) else page_heights[pg] - BOTTOM_PAD
+            if cut and end_page is None and pg == cut[0]:
+                bottom = min(bottom, cut[1] - 2)
             if bottom - top > 8:
                 segs.append((pg, max(top, TOP), bottom))
         out[n] = segs

@@ -41,7 +41,11 @@ python scripts/03b_transcribe.py             # then all ~672 (x2 calls each)
 python scripts/04_build_sft.py --mode teacher
 pytest
 ```
-Then upload `data/processed/*.jsonl` to Drive and open `notebooks/train_colab.ipynb` in Colab.
+## Notebooks (Colab) - kept separate
+| Notebook | Does | Runtime |
+|---|---|---|
+| `notebooks/data_cleaning_colab.ipynb` | PDFs in Drive -> pair -> clean maths -> (optional) free VLM verification -> build `sft_*.jsonl` -> save to Drive | CPU; Part B on T4 |
+| `notebooks/train_colab.ipynb` | reads `sft_*.jsonl` from Drive -> baseline eval -> QLoRA train -> eval on 2025 -> save adapter | T4 GPU |
 
 ## Copyright
 Past papers and mark schemes belong to Cambridge. This repo therefore:
@@ -63,8 +67,7 @@ Rebuilds maths from glyph positions and font codes: stacked fractions, mixed num
 column vectors, vector arrows, <= >= x / union/intersection symbols, currency `\$`. Barcodes and margin junk dropped
 (they caused ~5,000 stray characters like `Õ ĕ ĥ`). Font-code mappings were checked against rendered pages.
 
-Of 672 questions: **373 flagged `usable`** (text-only, marks check passes, no warnings); 299 need a vision pass or
-review (285 depend on a diagram, 65 have warnings such as embedded images, unmapped glyphs, empty mark scheme).
+Of 672 questions: **370 flagged `usable`** (text-only, marks check passes, no warnings; 279 train / 91 test); 302 need a vision pass or review (285 depend on a diagram, 71 have warnings: embedded images, unmapped glyphs, empty mark scheme, dangling scripts).
 A random check of 6 "usable" questions found residual defects: a wide fraction bar missed, a recurring-decimal dot
 lost, odd digit spacing in some mark schemes. So treat `usable` as "probably fine", not guaranteed. The reliable fix
 for the rest is `03b_transcribe.py` (vision) on the flagged questions; it needs an API key.

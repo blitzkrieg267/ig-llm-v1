@@ -97,6 +97,7 @@ def _chars(page, y0, y1):
                     elif o in SYMBOL: c = SYMBOL[o]
                     elif o == 0xAD or o == 0x2212: c = "−"
                     elif o == 0x2009 or o == 0xA0: c = " "
+                    elif c == "#" and s["size"] < 10.5: c = "×"      # operator glyph in generic subset fonts
                     elif c == "$": c = PH_DOLLAR
                     elif o < 32: continue
                     it = Ch(c, x0, cy0, x1, cy1, s["size"], font, kind)
@@ -124,9 +125,11 @@ def _row_text(items):
 
     def flush():
         nonlocal s, run, run_kind
-        if run:
-            s += ("^{" if run_kind > 0 else "_{") + run + "}"
-            run, run_kind = "", 0
+        if run.strip():
+            s = s.rstrip(" ") + ("^{" if run_kind > 0 else "_{") + run.strip() + "}"
+        elif run:
+            s += " "
+        run, run_kind = "", 0
 
     for it in items:
         if prev is not None:
@@ -168,13 +171,20 @@ def _root_index(s):
     return re.sub(r"\^\{(\d{1,2})\}\s*\\sqrt\{", r"\\sqrt[\1]{", s)
 
 
-def _inline(items):
-    """Compose items (with scripts) into one string, lines joined by spaces; no $ delimiters inside."""
-    return _root_index(" ".join(_row_text(ln["items"]) for ln in _lines(items)).replace("$", "").strip())
+def _inline(items, keep_math=False):
+    """Compose items (with scripts) into one string, lines joined by spaces; `$` removed unless keep_math."""
+    t = " ".join(_row_text(ln["items"]) for ln in _lines(items)).strip()
+    return _root_index(t if keep_math else t.replace("$", ""))
 
 
 def _bars(drawings, y0, y1):
-    return [d["rect"] for d in drawings if BAR_MIN_W <= d["rect"].width <= BAR_MAX_W and d["rect"].height <= 1.6 and y0 <= d["rect"].y0 <= y1]
+    verticals = [d["rect"] for d in drawings if d["rect"].width <= 1.6 and d["rect"].height >= 6]
+
+    def table_border(r):
+        return any(v.y0 - 2 <= r.y0 <= v.y1 + 2 and (abs(v.x1 - r.x0) < 2.5 or abs(v.x0 - r.x1) < 2.5 or abs(v.x0 - r.x0) < 2.5) for v in verticals)
+
+    return [d["rect"] for d in drawings if BAR_MIN_W <= d["rect"].width <= BAR_MAX_W and d["rect"].height <= 1.6
+            and y0 <= d["rect"].y0 <= y1 and not table_border(d["rect"])]
 
 
 def _fractions(items, bars):
@@ -244,7 +254,7 @@ def _matrices(items, warnings):
             body = r" \\ ".join(_inline(r) for r in rows)
             tok = f"$\\begin{{{env}}} {body} \\end{{{env}}}$"
         else:
-            tok = f"{g[0].c}{' '.join(_row_text(r) for r in rows)}{h[0].c}"
+            tok = f"{g[0].c}{_inline([i for r in rows for i in r], keep_math=True)}{h[0].c}"
         items.append(Ch(tok, lx, top, rx, bot, 11.5, "", kind="mat"))
 
 
@@ -275,7 +285,7 @@ def _math_pass(s):
     """Wrap scripts outside math, merge `$A$ op $B$`, convert unicode operators inside math to LaTeX."""
     parts = s.split("$")
     for i in range(0, len(parts), 2):
-        parts[i] = re.sub(r"(\([^()$]*\)|\[[^\[\]$]*\]|[A-Za-z0-9\)\]])\^\{([^{}]*)\}", r"$\1^{\2}$", parts[i])   # (a-b)^{2}, [ ]^{25}, x^{2}
+        parts[i] = re.sub(r"(\([^()$]*\)|\[[^\[\]$]*\]|\d+(?:\.\d+)?|[A-Za-z\)\]])\^\{([^{}]*)\}", r"$\1^{\2}$", parts[i])   # (a-b)^{2}, [ ]^{25}, 10^{4}, x^{2}
         parts[i] = re.sub(r"([A-Za-z0-9\)])_\{([^{}]*)\}", r"$\1_{\2}$", parts[i])
     s = "$".join(parts)
     s = re.sub(r"(?<![\w$])([−-])\$", r"$-", s)                        # unary minus before a math token
@@ -324,6 +334,8 @@ def clean_region(page, y0: float, y1: float) -> Result:
     text = _post("\n".join(_row_text(ln["items"]) for ln in _lines(items)))
     if GARBLE.search(text):
         warnings.append("unmapped glyphs left")
+    if re.search(r"(?:^|\s)[_^]\{", text):
+        warnings.append("dangling script (base missing)")
     paths = sum(1 for d in drawings if y0 <= d["rect"].y0 <= y1 and not (d["rect"].height <= 1.6 and d["rect"].width <= BAR_MAX_W))
     imgs = sum(1 for im in page.get_image_info() if y0 <= im["bbox"][1] <= y1)
     if imgs:
