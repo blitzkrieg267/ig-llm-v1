@@ -68,3 +68,15 @@ def test_regions_span_pages():
     assert [s[0] for s in reg[1]] == [0] and reg[1][0][2] < 400
     assert [s[0] for s in reg[2]] == [0, 1] and reg[2][1][2] < 300
     assert [s[0] for s in reg[3]] == [1]
+
+
+def test_clean_post_math_rules():
+    from igcse.clean import PH_DOLLAR, _post
+
+    assert _post("find ^{3}\\sqrt{0.729}") == "find \\sqrt[3]{0.729}"                 # cube root index
+    assert _post(f"costs {PH_DOLLAR}5.87") == "costs \\$5.87"                          # currency never a delimiter
+    assert _post("2^{2} + (−3)^{2}") == "$2^{2} + (-3)^{2}$"                           # bracket power, ascii minus in math
+    assert _post("$\\frac{1}{3}$ − $\\frac{1}{6}$") == "$\\frac{1}{3} - \\frac{1}{6}$"   # merged operator
+    assert _post("40 × r ^{2}".replace(" ^", "^")).count("$") % 2 == 0
+    assert _post("x = 4. 25") == "x = 4.25"                                            # split decimal point
+    assert _post("© UCLES 2020 0580/21/O/N/20\n[2]") == "[2]"                          # footer noise

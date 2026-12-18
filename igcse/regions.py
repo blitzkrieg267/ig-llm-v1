@@ -38,7 +38,7 @@ def question_regions(lines: list[Line], kind: str, page_heights: dict[int, float
             top = s.y0 - 4 if pg == s.page else TOP
             bottom = end_y if (pg == end_page) else page_heights[pg] - BOTTOM_PAD
             if bottom - top > 8:
-                segs.append((pg, max(top, TOP - 10), bottom))
+                segs.append((pg, max(top, TOP), bottom))
         out[n] = segs
     return out
 

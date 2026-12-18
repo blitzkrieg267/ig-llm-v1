@@ -21,6 +21,7 @@ MVP: QLoRA fine-tune of a small, permissively licensed model (default Qwen3-4B, 
 01_fetch_papers.py   list/download expected PDFs  -> data/raw/        (gitignored)
 02_extract_text.py   (optional) PDF -> plain text for eyeballing -> data/interim/
 03_pair_questions.py question <-> mark scheme, from PDF layout -> data/interim/pairs.jsonl  (flags needs_review)
+03c_clean_math.py    NO-AI cleaning from PDF geometry (fractions, roots, powers, vectors, symbols) -> data/processed/clean_questions.json
 03b_transcribe.py    render each question + mark scheme as images -> Claude vision -> clean Markdown/LaTeX
                         -> data/interim/transcripts/<key>.json  (resumable; marks_ok guard; has_diagram flag)
    -> check flagged records
@@ -56,10 +57,20 @@ Check the exam board's terms and get advice before any commercial release.
 - QP and MS question counts match for all 36 papers (P2: 22-29 questions, P4: 9-29).
 - Not verified: per-question marks in the MS (my quick parse was unreliable), and sub-part completeness.
 
+## Cleaning results (`03c_clean_math.py`, no AI, runs in ~20 s)
+Rebuilds maths from glyph positions and font codes: stacked fractions, mixed numbers, square/cube roots, powers,
+column vectors, vector arrows, <= >= x / union/intersection symbols, currency `\$`. Barcodes and margin junk dropped
+(they caused ~5,000 stray characters like `Õ ĕ ĥ`). Font-code mappings were checked against rendered pages.
+
+Of 672 questions: **373 flagged `usable`** (text-only, marks check passes, no warnings); 299 need a vision pass or
+review (285 depend on a diagram, 65 have warnings such as embedded images, unmapped glyphs, empty mark scheme).
+A random check of 6 "usable" questions found residual defects: a wide fraction bar missed, a recurring-decimal dot
+lost, odd digit spacing in some mark schemes. So treat `usable` as "probably fine", not guaranteed. The reliable fix
+for the rest is `03b_transcribe.py` (vision) on the flagged questions; it needs an API key.
+
 ## Known limits
-- Plain PDF text garbles maths (stacked fractions, tables). `03b_transcribe.py` fixes this via page images, but
-  it is **untested against the real API** (only against a fake client). Read the first few transcripts before
-  running all. `marks_ok` catches dropped parts, not wrong digits.
+- Embedded images (many 2025 mark-scheme symbols), recurring-decimal dots and some wide fractions are not recoverable
+  from text. Diagram questions need a figure the model can't see.
 - The 2025 papers (100 marks) follow the new syllabus; 2020-2024 follow the old one.
 - Eval is exact final-answer match (under-counts equivalent forms); it is a smoke metric, not a grade.
-- `train_sft.py` / the notebook are untested here (no GPU in the authoring environment).
+- `03b`, `train_sft.py` and the notebook are untested against real services/GPU.
