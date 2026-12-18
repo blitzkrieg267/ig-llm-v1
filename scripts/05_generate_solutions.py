@@ -11,23 +11,29 @@ from igcse.solutions import gen_messages  # noqa: E402
 
 
 def eligible(clean_path, azure_dir, vlm_dir, include_flagged):
-    out = []
+    """Drop a question when the two readings differ in digits or symbols (a real reading error in one of them).
+    Layout-only differences are kept: the judge in step 06 rejects any solution that misses the mark-scheme answer."""
+    from igcse.compare import loose_signature, verdict
+    out, skipped = [], 0
     for r in json.load(open(clean_path)):
         if r.get("has_diagram") or not r.get("ms_md"):
             continue
-        q = r["question_md"]
-        for d in (azure_dir, vlm_dir):                     # prefer an independently verified reading
+        q, second = r["question_md"], None
+        for d in (azure_dir, vlm_dir):
             f = Path(d) / f"{r['key']}.json"
             if f.exists():
-                v = json.load(open(f))
-                if v.get("status") == "verified":
-                    break
-                if v.get("status") == "vlm_only" and v.get("text"):
-                    q = v["text"]; break
-        else:
+                v = json.load(open(f)); second = v.get("question_md") or v.get("text"); break
+        if second is None:
             if not (r.get("usable") or include_flagged):
                 continue
+        else:
+            st = verdict(r["question_md"], second, r["marks_expected"], not r["usable"])["status"]
+            if st == "vlm_only":
+                q = second
+            elif st == "review" and not include_flagged and loose_signature(r["question_md"]) != loose_signature(second):
+                skipped += 1; continue
         out.append({**r, "question_md": q})
+    print(f"left out {skipped} questions where the readers differ in digits/symbols", flush=True)
     return out
 
 

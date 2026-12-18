@@ -95,3 +95,8 @@ The mark scheme is a private hint only. `scripts/06_verify_and_build.py` keeps a
 does not copy the scheme (8-gram overlap), and a judge pass says answers match and the method is covered. It also
 derives hint-only and find-the-error examples from training questions, and writes `data/processed/distilled/sft_*.jsonl`
 (2025 questions go to test only). Untested on a GPU so far: vLLM on T4, thinking length, judge reliability. Spot-check ~30 outputs by hand.
+
+### Reading check before generation
+`05` compares the geometry reading with the second reader (Azure/VLM). It drops a question only if the two differ in digits or
+symbols (`igcse/compare.py: loose_signature`); layout-only differences are kept because step 06's judge rejects solutions that
+miss the mark-scheme answer. Upload `clean_questions.json` to `igcse-math/processed/` and the Azure results to `igcse-math/azure/` on Drive.

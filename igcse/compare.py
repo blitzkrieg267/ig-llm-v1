@@ -37,13 +37,20 @@ def signature(s: str) -> str:
     return re.sub(r"[A-Za-z]", "", normalize(s))
 
 
+def loose_signature(s: str):
+    """Order-free multiset of digits and operators: tolerant of layout (e.g. 'x =' placement, answer dots, ^ markup)
+    but still catches a lost/changed digit or symbol (e.g. a missed ÷, ≠, ≤)."""
+    from collections import Counter
+    return Counter(c for c in normalize(s) if c.isdigit() or c in "+-×÷≤≥≠∪∩π±<>%√")
+
+
 def marks_in(s: str) -> int:
     """Sum of mark brackets like [2]; ignores root indices such as \\sqrt[3]{...}."""
     return sum(int(x) for x in re.findall(r"(?<!sqrt)\[(\d{1,2})\]", s))
 
 
 def verdict(geom_text: str, vlm_text: str, expected_marks: int, geom_flagged: bool, agree_at: float = 0.985) -> dict:
-    """verified: readers agree and marks add up | vlm_only: geometry was flagged, VLM marks ok | review: disagree/mismatch."""
+    """verified: readers agree and marks add up |  vlm_only: geometry was flagged, VLM marks ok | review: disagree/mismatch."""
     sim = similarity(geom_text, vlm_text)
     marks_ok = marks_in(vlm_text) == expected_marks
     same_sig = signature(geom_text) == signature(vlm_text)

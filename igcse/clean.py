@@ -32,7 +32,10 @@ FONT_MAP = {
     "MMRelation": {"G": "≤", "H": "≥"},
     "MMExtra": {"1": "<", "2": ">"},
     "MMGreek": {"r": "π"},
+    "MMNegate": {"!": "≠"},
 }
+# 2025 papers use one generic text font for everything; symbol glyphs there are lone single-character spans
+GENERIC_SOLO = {"'": "÷", "!": "≠", "G": "≤", "H": "≥"}
 BR_L = {0xF0E6: "(", 0xF0E7: "(", 0xF0E8: "(", 0xF0E9: "[", 0xF0EA: "[", 0xF0EB: "["}
 BR_R = {0xF0F6: ")", 0xF0F7: ")", 0xF0F8: ")", 0xF0F9: "]", 0xF0FA: "]", 0xF0FB: "]"}
 TALL_L, TALL_R = set("ef`b"), set("opjl")      # MMVariableA tall-delimiter glyphs (round brackets)
@@ -89,6 +92,7 @@ def _chars(page, y0, y1):
                     o, c, kind = ord(ch["c"]), ch["c"], "t"
                     tall = cy1 - cy0 > 1.9 * s["size"]
                     if fmap and c in fmap: c = fmap[c]
+                    elif font.startswith("AllAndNone") and c in GENERIC_SOLO and (len(s["chars"]) == 1 or c in "'!"): c = GENERIC_SOLO[c]
                     elif o in BR_L: kind, c = "bl", BR_L[o]
                     elif o in BR_R: kind, c = "br", BR_R[o]
                     elif font.startswith("MMVariableA") and c in TALL_L and tall: kind, c = "bl", "("
@@ -198,6 +202,11 @@ def _fractions(items, bars):
             continue                                              # table header over a rule
         used = set(map(id, num + den))
         items[:] = [i for i in items if id(i) not in used]
+        if max(i.size for i in num + den) < SCRIPT_MAX and any(      # fraction used as an exponent, e.g. (243y^10)^{3/5}
+                0 <= r.x0 - i.x1 <= 6 and 2.5 < i.cy - r.y0 < 9 and i.size >= SCRIPT_MAX for i in items if i.kind in ("t", "br")):
+            join = lambda cs: "".join(i.c for i in sorted(cs, key=lambda i: i.x0) if not i.c.isspace())
+            items.append(Ch(f"\\frac{{{join(num)}}}{{{join(den)}}}", r.x0, r.y0 - 5, r.x1, r.y0 + 5, 8.0, ""))
+            continue
         items.append(Ch(f"$\\frac{{{_inline(num)}}}{{{_inline(den)}}}$", r.x0, r.y0 - 5, r.x1, r.y0 + 5, 11.5, "", kind="frac"))
 
 
@@ -283,6 +292,8 @@ def _latexify(seg):
 
 def _math_pass(s):
     """Wrap scripts outside math, merge `$A$ op $B$`, convert unicode operators inside math to LaTeX."""
+    s = re.sub(r"(\([^()]*\))(\^\{(?:[^{}]|\{[^{}]*\})*\})",             # (243$y^{10}$)^{\frac{3}{5}} -> one math span
+               lambda m: "$" + (m.group(1) + m.group(2)).replace("$", "") + "$" if "\\frac" in m.group(2) else m.group(0), s)
     parts = s.split("$")
     for i in range(0, len(parts), 2):
         parts[i] = re.sub(r"(\([^()$]*\)|\[[^\[\]$]*\]|\d+(?:\.\d+)?|[A-Za-z\)\]])\^\{([^{}]*)\}", r"$\1^{\2}$", parts[i])   # (a-b)^{2}, [ ]^{25}, 10^{4}, x^{2}
