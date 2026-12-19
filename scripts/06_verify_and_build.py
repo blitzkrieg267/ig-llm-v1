@@ -27,6 +27,8 @@ def main():
     ap.add_argument("--backend", default="vllm")
     ap.add_argument("--max-copy", type=float, default=0.15)
     ap.add_argument("--extras", type=int, default=1, help="max extra solutions per question with a different method")
+    ap.add_argument("--min-numeric", type=float, default=0.5,
+                    help="reject if fewer than this share of the mark-scheme answer numbers appear in the final answer (0 = off)")
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
 
@@ -63,6 +65,8 @@ def main():
         if v["answers_match"] and v["method_covered"]:
             msn, can = S.ms_answer_numbers(rows[ri]["ms"]), S.numbers_in(sol["Final answer"])
             sol["_numeric_overlap"] = round(len(msn & can) / len(msn), 2) if msn else None
+            if msn and sol["_numeric_overlap"] < a.min_numeric:
+                stats["numeric_gate_rejected"] += 1; continue          # judge said yes but the numbers do not match
             good.setdefault(ri, []).append(sol)
         else:
             stats["judge_rejected"] += 1
