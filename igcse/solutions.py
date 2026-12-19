@@ -26,6 +26,12 @@ Write the answer in exactly this Markdown format:
 ## Final answer
 (one line per part, e.g. (a) 12 cm   (b) $\\frac{{3}}{{4}}$)
 
+Rules:
+- Never mention or refer to the mark scheme, marking, or "the scheme" anywhere in your answer.
+- Mark tags: write (M1), (A1) or (B1) only at the end of a Working step, only where that step earns that mark, using the scheme's codes. Do not put tags in Approach, Check or Common mistake.
+- Common mistake: describe a WRONG calculation or wrong idea students use (never a correct one), and say why it is wrong.
+- Check: use exact arithmetic; do not quote rounded values as exact.
+- Write money as $ with no backslash.
 Use your own words. If the question depends on a diagram you cannot see, write only: CANNOT_SOLVE"""
 
 JUDGE_PROMPT = """You are a strict maths examiner. Compare the CANDIDATE with the MARK SCHEME.
@@ -59,7 +65,7 @@ def judge_messages(q: str, ms: str, sol: dict):
 
 def parse_solution(text: str):
     """-> dict of sections, or None if it does not follow the format / says CANNOT_SOLVE."""
-    if not text or "CANNOT_SOLVE" in text:
+    if not text or "CANNOT_SOLVE" in text or re.search(r"mark\s*scheme|marking scheme", text, re.I):
         return None
     parts = re.split(r"(?m)^##\s*(Approach|Working|Check|Common mistake|Final answer)\s*$", text)
     sec = {parts[i]: parts[i + 1].strip() for i in range(1, len(parts) - 1, 2)}
