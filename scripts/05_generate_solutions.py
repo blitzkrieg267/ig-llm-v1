@@ -46,10 +46,12 @@ def main():
     ap.add_argument("--model", default="Qwen/Qwen3-8B-AWQ")
     ap.add_argument("--backend", default="vllm", choices=["vllm", "hf"])
     ap.add_argument("--k", type=int, default=4)
-    ap.add_argument("--batch", type=int, default=16)
+    ap.add_argument("--batch", type=int, default=12)
     ap.add_argument("--max-tokens", type=int, default=3500)
     ap.add_argument("--temperature", type=float, default=0.7)
     ap.add_argument("--limit", type=int, default=0)
+    ap.add_argument("--sample", type=int, default=0, help="random subset of N questions across all years (seeded), ~20%% from the 2025 test year")
+    ap.add_argument("--time-budget-min", type=float, default=0, help="stop starting new batches after this many minutes")
     ap.add_argument("--include-flagged", action="store_true")
     a = ap.parse_args()
 
@@ -59,6 +61,13 @@ def main():
     if out.exists():
         done = {json.loads(l)["key"] for l in open(out) if l.strip()}
     todo = [r for r in items if r["key"] not in done]
+    if a.sample and len(todo) > a.sample:
+        import random
+        rng = random.Random(3407)
+        te = [r for r in todo if r["split"] == "test"]; tr = [r for r in todo if r["split"] != "test"]
+        n_te = min(len(te), a.sample // 5)
+        todo = rng.sample(tr, a.sample - n_te) + rng.sample(te, n_te)
+        rng.shuffle(todo)                                  # mixed order so an early stop still covers all years
     if a.limit:
         todo = todo[: a.limit]
     print(f"{len(items)} eligible, {len(done)} done, {len(todo)} to do", flush=True)
@@ -68,6 +77,8 @@ def main():
     llm = LLM(a.model, a.backend)
     t0 = time.time()
     for i in range(0, len(todo), a.batch):
+        if a.time_budget_min and (time.time() - t0) / 60 > a.time_budget_min:
+            print(f"time budget reached after {i} questions; stopping (rerun to continue)", flush=True); break
         chunk = todo[i:i + a.batch]
         res = llm.generate([gen_messages(r["question_md"], r["ms_md"]) for r in chunk],
                            thinking=True, max_tokens=a.max_tokens, temperature=a.temperature, n=a.k)
